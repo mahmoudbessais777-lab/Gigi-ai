@@ -34,8 +34,21 @@ jobs:
               if os.path.exists(f): shutil.move(f, dest)
               else: open(dest, "wb").write(b)
           c = open("app/src/main/java/com/bestiati/app/MainActivity.kt", errors="ignore").read()
-          c = re.sub(r'\.dns\s*\{\s*(\w+)\s*->', r'.dns(okhttp3.Dns { \1 ->', c)
-          c = re.sub(r'(\.dns\(okhttp3\.Dns\s*\{[^\}]*)\}', r'\1 })', c)
+          m = re.search(r'\.dns\s*\{\s*(\w+)\s*->', c)
+          if m:
+              param = m.group(1)
+              start = m.start()
+              brace_start = c.find('{', start)
+              depth = 0
+              for i in range(brace_start, len(c)):
+                  if c[i] == '{': depth += 1
+                  elif c[i] == '}':
+                      depth -= 1
+                      if depth == 0:
+                          body = c[m.end():i]
+                          rep = f'.dns(object : okhttp3.Dns {{ override fun lookup({param}: String): List<java.net.InetAddress> {{{body}}} }})'
+                          c = c[:start] + rep + c[i+1:]
+                          break
           open("app/src/main/java/com/bestiati/app/MainActivity.kt", "w", encoding="utf-8").write(c)
           acts = re.findall(r"class\s+(\w+)\s*:\s*(?:ComponentActivity|AppCompatActivity|Activity)", c)
           srvs = re.findall(r"class\s+(\w+)\s*:\s*(?:LifecycleService|JobIntentService|IntentService|Service)", c)
