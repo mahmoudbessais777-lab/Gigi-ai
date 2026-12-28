@@ -159,7 +159,7 @@ jobs:
           }
           '''
           c = c + "\n" + helper_code
-           target = 'Text("هذه جيجي — صورتها المرجعية"'
+          target = 'Text("هذه جيجي — صورتها المرجعية"'
           idx = c.find(target)
           if idx != -1:
               close_idx = c.find(')', idx)
