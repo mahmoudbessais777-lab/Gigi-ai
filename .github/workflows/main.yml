@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Auto-organize project
+      - name: Auto-organize project and inject GLB/Image/Save controls
         run: |
           mkdir -p app/src/main/java/com/bestiati/app app/src/main/assets
           [ -f build.gradle.kts ] && mv build.gradle.kts app/build.gradle.kts
@@ -49,6 +49,72 @@ jobs:
                           rep = f'.dns(object : okhttp3.Dns {{ override fun lookup({param}: String): List<java.net.InetAddress> = run {{{body}}} }})'
                           c = c[:start] + rep + c[i+1:]
                           break
+
+          helper_code = '''
+          @androidx.compose.runtime.Composable
+          fun GigiCustomAvatarControls() {
+              val ctx = androidx.compose.ui.platform.LocalContext.current
+              var statusMsg by remember { mutableStateOf("") }
+              val glbLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                  if (uri != null) {
+                      runCatching {
+                          val outFile = java.io.File(ctx.filesDir, "gigi_custom.glb")
+                          ctx.contentResolver.openInputStream(uri)?.use { inp ->
+                              java.io.FileOutputStream(outFile).use { out -> inp.copyTo(out) }
+                          }
+                          statusMsg = "✅ تم حفظ ملف GLB بنجاح"
+                      }.onFailure { statusMsg = "❌ خطأ في تحميل GLB" }
+                  }
+              }
+              val imgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                  if (uri != null) {
+                      runCatching {
+                          val outFile = java.io.File(ctx.filesDir, "gigi_face_ref.png")
+                          ctx.contentResolver.openInputStream(uri)?.use { inp ->
+                              java.io.FileOutputStream(outFile).use { out -> inp.copyTo(out) }
+                          }
+                          statusMsg = "✅ تم اعتماد الصورة للوجه والبشرة"
+                      }.onFailure { statusMsg = "❌ خطأ في تحميل الصورة" }
+                  }
+              }
+              Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      Button(
+                          onClick = { glbLauncher.launch(arrayOf("*/*")) },
+                          modifier = Modifier.weight(1f),
+                          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))
+                      ) { Text("📂 استيراد GLB", fontSize = 11.sp, color = Color.White) }
+                      Button(
+                          onClick = { imgLauncher.launch("image/*") },
+                          modifier = Modifier.weight(1f),
+                          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                      ) { Text("🖼️ صورة للوجه", fontSize = 11.sp, color = Color.White) }
+                  }
+                  Spacer(modifier = Modifier.height(6.dp))
+                  Button(
+                      onClick = {
+                          runCatching {
+                              secureGigiPreferences(ctx).edit().putBoolean("custom_avatar_saved", true).apply()
+                              statusMsg = "💾 تم حفظ الإعدادات والكود بنجاح"
+                          }.onFailure { statusMsg = "❌ تعذر الحفظ" }
+                      },
+                      modifier = Modifier.fillMaxWidth(),
+                      colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                  ) { Text("💾 حفظ", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                  if (statusMsg.isNotEmpty()) {
+                      Text(statusMsg, color = Color(0xFF34D399), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                  }
+              }
+          }
+          '''
+          c = c + "\n" + helper_code
+          target = 'Text("هذه جيجي — صورتها المرجعية"'
+          idx = c.find(target)
+          if idx != -1:
+              close_idx = c.find(')', idx)
+              if close_idx != -1:
+                  c = c[:close_idx+1] + '\nGigiCustomAvatarControls()' + c[close_idx+1:]
+
           open("app/src/main/java/com/bestiati/app/MainActivity.kt", "w", encoding="utf-8").write(c)
           acts = re.findall(r"class\s+(\w+)\s*:\s*(?:ComponentActivity|AppCompatActivity|Activity)", c)
           srvs = re.findall(r"class\s+(\w+)\s*:\s*(?:LifecycleService|JobIntentService|IntentService|Service)", c)
@@ -83,4 +149,3 @@ jobs:
         with:
           name: GIGI-AI-v1.11-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-
