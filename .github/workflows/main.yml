@@ -12,153 +12,38 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Auto-organize project and generate missing files
-        shell: bash
+      - name: Auto-organize project
         run: |
-          set -euo pipefail
-          mkdir -p app/src/main/java/com/bestiati/app
-          mkdir -p app/src/main/assets
-          if [ -f "build.gradle.kts" ]; then
-            mv build.gradle.kts app/build.gradle.kts
-          fi
-          if [ -f "MainActivity.kt" ]; then
-            mv MainActivity.kt app/src/main/java/com/bestiati/app/MainActivity.kt
-          fi
-          cat << 'EOF' > build.gradle.kts
-          plugins {
-              id("com.android.application") version "8.7.2" apply false
-              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
-          }
-          EOF
-          cat << 'EOF' > settings.gradle.kts
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-                  maven { url = uri("https://jitpack.io") }
-              }
-          }
-          rootProject.name = "Gigi-ai"
-          include(":app")
-          EOF
-          python3 -c '
-          import os, shutil, base64
-          png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-          for fname in ["gigi_reference.png", "gigi_reference_thumb.png"]:
-              dest = f"app/src/main/assets/{fname}"
-              if os.path.exists(fname):
-                  shutil.move(fname, dest)
-              elif not os.path.exists(dest):
-                  with open(dest, "wb") as f:
-                      f.write(base64.b64decode(png_b64))
-          '
-          python3 -c '
-          import re
-          with open("app/src/main/java/com/bestiati/app/MainActivity.kt", "r", encoding="utf-8", errors="ignore") as f:
-              code = f.read()
-          activities = re.findall(r"class\s+(\w+)\s*:\s*(?:ComponentActivity|AppCompatActivity|Activity)", code)
-          services = re.findall(r"class\s+(\w+)\s*:\s*(?:LifecycleService|JobIntentService|IntentService|Service)", code)
-          receivers = re.findall(r"class\s+(\w+)\s*:\s*BroadcastReceiver", code)
-          manifest = """<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-              <uses-permission android:name="android.permission.WAKE_LOCK" />
-              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-              <application android:allowBackup="true" android:label="GIGI AI" android:supportsRtl="true" android:theme="@android:style/Theme.Material.NoActionBar">
-          """
-          for act in activities:
-              if act == "MainActivity":
-                  manifest += """        <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>\n"""
-              else:
-                  manifest += f"""        <activity android:name=".{act}" android:exported="false" />\n"""
-          for srv in services:
-              manifest += f"""        <service android:name=".{srv}" android:exported="false" android:foregroundServiceType="dataSync|microphone" />\n"""
-          for rcv in receivers:
-              manifest += f"""        <receiver android:name=".{rcv}" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>\n"""
-          manifest += "    </application>\n</manifest>"
-          with open("app/src/main/AndroidManifest.xml", "w", encoding="utf-8") as f:
-              f.write(manifest)
-          '      - name: Set up Java 21
-        uses: actions/setup-java@v4
+          mkdir -p app/src/main/java/com/bestiati/app app/src/main/assets
+          [ -f build.gradle.kts ] && mv build.gradle.kts app/build.gradle.kts
+          [ -f MainActivity.kt ] && mv MainActivity.kt app/src/main/java/com/bestiati/app/MainActivity.kt
+          printf 'plugins {\n id("com.android.application") version "8.7.2" apply false\n id("org.jetbrains.kotlin.android") version "2.0.21" apply false\n id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false\n}\n' > build.gradle.kts
+          printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url = uri("https://jitpack.io") } } }\nrootProject.name = "Gigi-ai"\ninclude(":app")\n' > settings.gradle.kts
+          python3 -c 'import os,shutil,base64,re; b=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="); [shutil.move(f,f"app/src/main/assets/{f}") if os.path.exists(f) else open(f"app/src/main/assets/{f}","wb").write(b) for f in ["gigi_reference.png","gigi_reference_thumb.png"]]; c=open("app/src/main/java/com/bestiati/app/MainActivity.kt",errors="ignore").read(); acts=re.findall(r"class\s+(\w+)\s*:\s*(?:ComponentActivity|AppCompatActivity|Activity)",c); srvs=re.findall(r"class\s+(\w+)\s*:\s*(?:LifecycleService|JobIntentService|IntentService|Service)",c); rcvs=re.findall(r"class\s+(\w+)\s*:\s*BroadcastReceiver",c); perms="".join([f"<uses-permission android:name=\"android.permission.{p}\"/>" for p in ["INTERNET","ACCESS_NETWORK_STATE","RECORD_AUDIO","POST_NOTIFICATIONS","FOREGROUND_SERVICE","FOREGROUND_SERVICE_MICROPHONE","FOREGROUND_SERVICE_DATA_SYNC","SYSTEM_ALERT_WINDOW","RECEIVE_BOOT_COMPLETED","WAKE_LOCK","SCHEDULE_EXACT_ALARM"]]); a_xml="".join(["<activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity>" if a=="MainActivity" else f"<activity android:name=\".{a}\" android:exported=\"false\"/>" for a in acts]); s_xml="".join([f"<service android:name=\".{s}\" android:exported=\"false\" android:foregroundServiceType=\"dataSync|microphone\"/>" for s in srvs]); r_xml="".join([f"<receiver android:name=\".{r}\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/></intent-filter></receiver>" for r in rcvs]); open("app/src/main/AndroidManifest.xml","w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?><manifest xmlns:android=\"http://android.com\">{perms}<application android:allowBackup=\"true\" android:label=\"GIGI AI\" android:supportsRtl=\"true\" android:theme=\"@android:style/Theme.Material.NoActionBar\">{a_xml}{s_xml}{r_xml}</application></manifest>")'
+
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
           packages: |
             platforms;android-36
             build-tools;36.0.0
           accept-android-sdk-licenses: true
 
-      - name: Set up Gradle 8.13
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-
-      - name: Configure stable release signing when secrets exist
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/gigi-release.jks"
-            {
-              echo "GIGI_KEYSTORE_PATH=$RUNNER_TEMP/gigi-release.jks"
-              echo "GIGI_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
-              echo "GIGI_KEY_ALIAS=$ANDROID_KEY_ALIAS"
-              echo "GIGI_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
-            } >> "$GITHUB_ENV"
-            echo "STABLE_SIGNING=true" >> "$GITHUB_ENV"
-          else
-            echo "STABLE_SIGNING=false" >> "$GITHUB_ENV"
-          fi
 
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace clean :app:assembleDebug
 
-      - name: Build signed release APK
-        if: env.STABLE_SIGNING == 'true'
-        run: gradle --no-daemon --stacktrace :app:assembleRelease
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: GIGI-AI-v1.11-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload signed release APK
-        if: env.STABLE_SIGNING == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: GIGI-AI-v1.11-release-update
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 30
-
