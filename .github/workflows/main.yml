@@ -24,6 +24,10 @@ jobs:
           printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url = uri("https://jitpack.io") } } }\nrootProject.name = "Gigi-ai"\ninclude(":app")\n' > settings.gradle.kts
           python3 - << 'EOF'
           import os, shutil, base64, re
+          g = open("app/build.gradle.kts").read()
+          g = re.sub(r'kotlinOptions\s*\{\s*jvmTarget\s*=\s*"21"\s*\}', '', g)
+          g += '\nkotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21) } }\n'
+          open("app/build.gradle.kts", "w").write(g)
           b = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
           for f in ["gigi_reference.png", "gigi_reference_thumb.png"]:
               dest = f"app/src/main/assets/{f}"
