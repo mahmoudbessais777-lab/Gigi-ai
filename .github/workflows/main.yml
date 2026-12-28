@@ -46,7 +46,7 @@ jobs:
                       depth -= 1
                       if depth == 0:
                           body = c[m.end():i]
-                          rep = f'.dns(object : okhttp3.Dns {{ override fun lookup({param}: String): List<java.net.InetAddress> {{{body}}} }})'
+                          rep = f'.dns(object : okhttp3.Dns {{ override fun lookup({param}: String): List<java.net.InetAddress> = run {{{body}}} }})'
                           c = c[:start] + rep + c[i+1:]
                           break
           open("app/src/main/java/com/bestiati/app/MainActivity.kt", "w", encoding="utf-8").write(c)
@@ -83,3 +83,4 @@ jobs:
         with:
           name: GIGI-AI-v1.11-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
