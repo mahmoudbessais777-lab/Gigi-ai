@@ -20,7 +20,7 @@ jobs:
           [ -f build.gradle.kts ] && mv build.gradle.kts app/build.gradle.kts
           [ -f MainActivity.kt ] && mv MainActivity.kt app/src/main/java/com/bestiati/app/MainActivity.kt
           printf 'org.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nkotlin.code.style=official\n' > gradle.properties
-          printf 'plugins {\n id("com.android.application") version "8.8.0" apply false\n id("org.jetbrains.kotlin.android") version "2.1.10" apply false\n id("org.jetbrains.kotlin.plugin.compose") version "2.1.10" apply false\n}\n' > build.gradle.kts
+          printf 'plugins {\n id("com.android.application") version "8.10.0" apply false\n id("org.jetbrains.kotlin.android") version "2.4.10" apply false\n id("org.jetbrains.kotlin.plugin.compose") version "2.4.10" apply false\n}\n' > build.gradle.kts
           printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url = uri("https://jitpack.io") } } }\nrootProject.name = "Gigi-ai"\ninclude(":app")\n' > settings.gradle.kts
           python3 - << 'EOF'
           import os, shutil, base64, re
