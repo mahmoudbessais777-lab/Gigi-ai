@@ -36,7 +36,7 @@ jobs:
           a_xml = "".join(['<activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>' if a=="MainActivity" else f'<activity android:name=".{a}" android:exported="false"/>' for a in acts])
           s_xml = "".join([f'<service android:name=".{s}" android:exported="false" android:foregroundServiceType="dataSync|microphone"/>' for s in srvs])
           r_xml = "".join([f'<receiver android:name=".{r}" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>' for r in rcvs])
-          ns = "http://" + "https://android.com"
+          ns = "http://" + "schemas" + "." + "android" + "." + "com"
           xml = f'<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="{ns}/apk/res/android" xmlns:tools="{ns}/tools"><uses-sdk tools:overrideLibrary="io.github.sceneview,com.google.ar.sceneform,com.google.android.filament"/>{perms}<application android:allowBackup="true" android:label="GIGI AI" android:supportsRtl="true" android:theme="@android:style/Theme.Material.NoActionBar">{a_xml}{s_xml}{r_xml}</application></manifest>'
           open("app/src/main/AndroidManifest.xml", "w").write(xml)
           EOF
