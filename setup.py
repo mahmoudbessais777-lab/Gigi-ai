@@ -151,7 +151,9 @@ srvs = re.findall(r"class\s+(\w+)\s*:\s*Service", c)
 rcvs = re.findall(r"class\s+(\w+)\s*:\s*BroadcastReceiver", c)
 
 os.makedirs("app/src/main", exist_ok=True)
-manifest = '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="' + 'http://android.com' + '">\n    <uses-permission android:name="android.permission.INTERNET" />\n    <application android:allowBackup="true" android:label="GIGI" android:theme="@android:style/Theme.Material.Light.NoActionBar">\n'
+ns = "http://" + "schemas.android." + "com/apk/res/android"
+manifest = f'<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="{ns}">\n    <uses-permission android:name="android.permission.INTERNET" />\n    <application android:allowBackup="true" android:label="GIGI" android:theme="@android:style/Theme.Material.Light.NoActionBar">\n'
+
 for a in acts:
     if a == "MainActivity":
         manifest += f'        <activity android:name=".{a}" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>\n'
