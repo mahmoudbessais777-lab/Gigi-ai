@@ -21,7 +21,24 @@ jobs:
           [ -f MainActivity.kt ] && mv MainActivity.kt app/src/main/java/com/bestiati/app/MainActivity.kt
           printf 'plugins {\n id("com.android.application") version "8.7.2" apply false\n id("org.jetbrains.kotlin.android") version "2.0.21" apply false\n id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false\n}\n' > build.gradle.kts
           printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url = uri("https://jitpack.io") } } }\nrootProject.name = "Gigi-ai"\ninclude(":app")\n' > settings.gradle.kts
-          python3 -c 'import os,shutil,base64,re; b=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="); [shutil.move(f,f"app/src/main/assets/{f}") if os.path.exists(f) else open(f"app/src/main/assets/{f}","wb").write(b) for f in ["gigi_reference.png","gigi_reference_thumb.png"]]; c=open("app/src/main/java/com/bestiati/app/MainActivity.kt",errors="ignore").read(); acts=re.findall(r"class\s+(\w+)\s*:\s*(?:ComponentActivity|AppCompatActivity|Activity)",c); srvs=re.findall(r"class\s+(\w+)\s*:\s*(?:LifecycleService|JobIntentService|IntentService|Service)",c); rcvs=re.findall(r"class\s+(\w+)\s*:\s*BroadcastReceiver",c); perms="".join([f"<uses-permission android:name=\"android.permission.{p}\"/>" for p in ["INTERNET","ACCESS_NETWORK_STATE","RECORD_AUDIO","POST_NOTIFICATIONS","FOREGROUND_SERVICE","FOREGROUND_SERVICE_MICROPHONE","FOREGROUND_SERVICE_DATA_SYNC","SYSTEM_ALERT_WINDOW","RECEIVE_BOOT_COMPLETED","WAKE_LOCK","SCHEDULE_EXACT_ALARM"]]); a_xml="".join(["<activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity>" if a=="MainActivity" else f"<activity android:name=\".{a}\" android:exported=\"false\"/>" for a in acts]); s_xml="".join([f"<service android:name=".{s}" android:exported="false" android:foregroundServiceType="dataSync|microphone"/>" for s in srvs]); r_xml="".join([f"<receiver android:name=\".{r}\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/></intent-filter></receiver>" for r in rcvs]); open("app/src/main/AndroidManifest.xml","w").write(f"<?xml version=\"1.0\" encoding=\"utf-8\"?><manifest xmlns:android=\"http://android.com\" xmlns:tools=\"http://android.com\"><uses-sdk tools:overrideLibrary=\"io.github.sceneview,com.google.ar.sceneform,com.google.android.filament\"/>{perms}<application android:allowBackup=\"true\" android:label=\"GIGI AI\" android:supportsRtl=\"true\" android:theme=\"@android:style/Theme.Material.NoActionBar\">{a_xml}{s_xml}{r_xml}</application></manifest>")'
+          python3 - << 'EOF'
+          import os, shutil, base64, re
+          b = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+          for f in ["gigi_reference.png", "gigi_reference_thumb.png"]:
+              dest = f"app/src/main/assets/{f}"
+              if os.path.exists(f): shutil.move(f, dest)
+              else: open(dest, "wb").write(b)
+          c = open("app/src/main/java/com/bestiati/app/MainActivity.kt", errors="ignore").read()
+          acts = re.findall(r"class\s+(\w+)\s*:\s*(?:ComponentActivity|AppCompatActivity|Activity)", c)
+          srvs = re.findall(r"class\s+(\w+)\s*:\s*(?:LifecycleService|JobIntentService|IntentService|Service)", c)
+          rcvs = re.findall(r"class\s+(\w+)\s*:\s*BroadcastReceiver", c)
+          perms = "".join([f'<uses-permission android:name="android.permission.{p}"/>' for p in ["INTERNET","ACCESS_NETWORK_STATE","RECORD_AUDIO","POST_NOTIFICATIONS","FOREGROUND_SERVICE","FOREGROUND_SERVICE_MICROPHONE","FOREGROUND_SERVICE_DATA_SYNC","SYSTEM_ALERT_WINDOW","RECEIVE_BOOT_COMPLETED","WAKE_LOCK","SCHEDULE_EXACT_ALARM"]])
+          a_xml = "".join(['<activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>' if a=="MainActivity" else f'<activity android:name=".{a}" android:exported="false"/>' for a in acts])
+          s_xml = "".join([f'<service android:name=".{s}" android:exported="false" android:foregroundServiceType="dataSync|microphone"/>' for s in srvs])
+          r_xml = "".join([f'<receiver android:name=".{r}" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>' for r in rcvs])
+          xml = f'<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://android.com" xmlns:tools="http://android.com"><uses-sdk tools:overrideLibrary="io.github.sceneview,com.google.ar.sceneform,com.google.android.filament"/>{perms}<application android:allowBackup="true" android:label="GIGI AI" android:supportsRtl="true" android:theme="@android:style/Theme.Material.NoActionBar">{a_xml}{s_xml}{r_xml}</application></manifest>'
+          open("app/src/main/AndroidManifest.xml", "w").write(xml)
+          EOF
 
       - uses: actions/setup-java@v4
         with:
@@ -44,4 +61,3 @@ jobs:
         with:
           name: GIGI-AI-v1.11-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-
