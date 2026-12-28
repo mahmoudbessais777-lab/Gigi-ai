@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Auto-organize project and inject GLB/Image/Save controls
+      - name: Auto-organize project and render GLB/Image directly
         run: |
           mkdir -p app/src/main/java/com/bestiati/app app/src/main/assets
           [ -f build.gradle.kts ] && mv build.gradle.kts app/build.gradle.kts
@@ -51,64 +51,115 @@ jobs:
                           break
 
           helper_code = '''
+          object GigiCustomMediaState {
+              var refreshTick by mutableStateOf(0)
+          }
+
           @androidx.compose.runtime.Composable
           fun GigiCustomAvatarControls() {
               val ctx = androidx.compose.ui.platform.LocalContext.current
+              val tick = GigiCustomMediaState.refreshTick
               var statusMsg by remember { mutableStateOf("") }
+              val glbFile = remember(tick) { java.io.File(ctx.filesDir, "gigi_custom.glb") }
+              val imgFile = remember(tick) { java.io.File(ctx.filesDir, "gigi_face_ref.png") }
+
               val glbLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                   if (uri != null) {
                       runCatching {
-                          val outFile = java.io.File(ctx.filesDir, "gigi_custom.glb")
                           ctx.contentResolver.openInputStream(uri)?.use { inp ->
-                              java.io.FileOutputStream(outFile).use { out -> inp.copyTo(out) }
+                              java.io.FileOutputStream(glbFile).use { out -> inp.copyTo(out) }
                           }
-                          statusMsg = "✅ تم حفظ ملف GLB بنجاح"
+                          GigiCustomMediaState.refreshTick++
+                          statusMsg = "✅ تم تشغيل المجسم 3D"
                       }.onFailure { statusMsg = "❌ خطأ في تحميل GLB" }
                   }
               }
               val imgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                   if (uri != null) {
                       runCatching {
-                          val outFile = java.io.File(ctx.filesDir, "gigi_face_ref.png")
                           ctx.contentResolver.openInputStream(uri)?.use { inp ->
-                              java.io.FileOutputStream(outFile).use { out -> inp.copyTo(out) }
+                              java.io.FileOutputStream(imgFile).use { out -> inp.copyTo(out) }
                           }
-                          statusMsg = "✅ تم اعتماد الصورة للوجه والبشرة"
+                          GigiCustomMediaState.refreshTick++
+                          statusMsg = "✅ تم عرض الصورة المرجعية"
                       }.onFailure { statusMsg = "❌ خطأ في تحميل الصورة" }
                   }
               }
-              Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+              Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                  if (glbFile.exists() && glbFile.length() > 0L) {
+                      key(tick) {
+                          val engine = rememberEngine()
+                          val modelLoader = rememberModelLoader(engine)
+                          val modelInstance = rememberModelInstance(modelLoader = modelLoader, file = glbFile)
+                          Box(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .height(180.dp)
+                                  .clip(RoundedCornerShape(12.dp))
+                                  .background(Color(0xFF1E1B4B))
+                          ) {
+                              if (modelInstance != null) {
+                                  SceneView(
+                                      modifier = Modifier.fillMaxSize(),
+                                      engine = engine,
+                                      modelLoader = modelLoader,
+                                      childNodes = listOf(remember(modelInstance) { ModelNode(modelInstance = modelInstance, scaleToUnits = 1.0f) })
+                                  )
+                              }
+                          }
+                          Spacer(modifier = Modifier.height(6.dp))
+                      }
+                  } else if (imgFile.exists() && imgFile.length() > 0L) {
+                      val bmp = remember(tick) { android.graphics.BitmapFactory.decodeFile(imgFile.absolutePath) }
+                      if (bmp != null) {
+                          Image(
+                              bitmap = bmp.asImageBitmap(),
+                              contentDescription = "Avatar",
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .height(150.dp)
+                                  .clip(RoundedCornerShape(12.dp)),
+                              contentScale = ContentScale.Crop
+                          )
+                          Spacer(modifier = Modifier.height(6.dp))
+                      }
+                  }
+
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                       Button(
                           onClick = { glbLauncher.launch(arrayOf("*/*")) },
                           modifier = Modifier.weight(1f),
+                          contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                           colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))
                       ) { Text("📂 استيراد GLB", fontSize = 11.sp, color = Color.White) }
                       Button(
                           onClick = { imgLauncher.launch("image/*") },
                           modifier = Modifier.weight(1f),
+                          contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                           colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
                       ) { Text("🖼️ صورة للوجه", fontSize = 11.sp, color = Color.White) }
                   }
-                  Spacer(modifier = Modifier.height(6.dp))
+                  Spacer(modifier = Modifier.height(4.dp))
                   Button(
                       onClick = {
                           runCatching {
                               secureGigiPreferences(ctx).edit().putBoolean("custom_avatar_saved", true).apply()
-                              statusMsg = "💾 تم حفظ الإعدادات والكود بنجاح"
+                              GigiCustomMediaState.refreshTick++
+                              statusMsg = "💾 تم الحفظ وتحديث العرض"
                           }.onFailure { statusMsg = "❌ تعذر الحفظ" }
                       },
-                      modifier = Modifier.fillMaxWidth(),
+                      modifier = Modifier.fillMaxWidth().height(36.dp),
                       colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
-                  ) { Text("💾 حفظ", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                  ) { Text("💾 حفظ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White) }
                   if (statusMsg.isNotEmpty()) {
-                      Text(statusMsg, color = Color(0xFF34D399), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                      Text(statusMsg, color = Color(0xFF34D399), fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
                   }
               }
           }
           '''
           c = c + "\n" + helper_code
-          target = 'Text("هذه جيجي — صورتها المرجعية"'
+           target = 'Text("هذه جيجي — صورتها المرجعية"'
           idx = c.find(target)
           if idx != -1:
               close_idx = c.find(')', idx)
@@ -119,33 +170,3 @@ jobs:
           acts = re.findall(r"class\s+(\w+)\s*:\s*(?:ComponentActivity|AppCompatActivity|Activity)", c)
           srvs = re.findall(r"class\s+(\w+)\s*:\s*(?:LifecycleService|JobIntentService|IntentService|Service)", c)
           rcvs = re.findall(r"class\s+(\w+)\s*:\s*BroadcastReceiver", c)
-          perms = "".join([f'<uses-permission android:name="android.permission.{p}"/>' for p in ["INTERNET","ACCESS_NETWORK_STATE","RECORD_AUDIO","POST_NOTIFICATIONS","FOREGROUND_SERVICE","FOREGROUND_SERVICE_MICROPHONE","FOREGROUND_SERVICE_DATA_SYNC","SYSTEM_ALERT_WINDOW","RECEIVE_BOOT_COMPLETED","WAKE_LOCK","SCHEDULE_EXACT_ALARM"]])
-          a_xml = "".join(['<activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>' if a=="MainActivity" else f'<activity android:name=".{a}" android:exported="false"/>' for a in acts])
-          s_xml = "".join([f'<service android:name=".{s}" android:exported="false" android:foregroundServiceType="dataSync|microphone"/>' for s in srvs])
-          r_xml = "".join([f'<receiver android:name=".{r}" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>' for r in rcvs])
-          ns = "http://" + "schemas" + "." + "android" + "." + "com"
-          xml = f'<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="{ns}/apk/res/android" xmlns:tools="{ns}/tools"><uses-sdk tools:overrideLibrary="io.github.sceneview,com.google.ar.sceneform,com.google.android.filament"/>{perms}<application android:allowBackup="true" android:label="GIGI AI" android:supportsRtl="true" android:theme="@android:style/Theme.Material.NoActionBar">{a_xml}{s_xml}{r_xml}</application></manifest>'
-          open("app/src/main/AndroidManifest.xml", "w").write(xml)
-          EOF
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Install Android SDK 36
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.13'
-
-      - name: Build debug APK
-        run: gradle --no-daemon --stacktrace clean :app:assembleDebug
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GIGI-AI-v1.11-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
